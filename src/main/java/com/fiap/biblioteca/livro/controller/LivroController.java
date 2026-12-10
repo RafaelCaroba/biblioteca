@@ -47,7 +47,7 @@ public class LivroController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<LivroResponse> deletarLivro(@PathVariable UUID id) {
+    public ResponseEntity<Void> deletarLivro(@PathVariable UUID id) {
         livroService.deletar(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }

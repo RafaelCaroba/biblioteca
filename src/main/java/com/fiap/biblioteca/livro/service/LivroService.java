@@ -84,7 +84,7 @@ public class LivroService {
         }
 
         livroRepository.deleteById(id);
-        log.info("Livro removido com sucesso. Id: " + id);
+        log.info("Livro removido com sucesso. id={}", id);
     }
 
     private void validarCamposRequest(CreateLivroRequest request) {
