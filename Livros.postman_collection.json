@@ -1,0 +1,162 @@
+{
+  "info": {
+    "_postman_id": "4b8e3f67-13cd-4c8f-88e8-c4252dfbe5bc",
+    "name": "Biblioteca - API Livros",
+    "description": "Collection para testar os endpoints de livros.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Criar livro",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titulo\": \"Domain-Driven Design\",\n  \"autor\": \"Eric Evans\",\n  \"isbn\": \"9780321125217\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/livros",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "var json = pm.response.json();",
+              "if (json && json.id) {",
+              "    pm.collectionVariables.set(\"livroId\", json.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listar livros",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/livros",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Buscar livro por ID",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/livros/{{livroId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros",
+            "{{livroId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Atualizar livro (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titulo\": \"Domain-Driven Design (Atualizado)\",\n  \"autor\": \"Eric J. Evans\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/livros/{{livroId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros",
+            "{{livroId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Atualizar ISBN (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"9780132350884\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/livros/{{livroId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros",
+            "{{livroId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Deletar livro",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/livros/{{livroId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "livros",
+            "{{livroId}}"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "livroId",
+      "value": ""
+    }
+  ]
+}
