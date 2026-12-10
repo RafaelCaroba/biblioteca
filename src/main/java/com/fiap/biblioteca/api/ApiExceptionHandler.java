@@ -12,12 +12,12 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -51,7 +51,7 @@ public class ApiExceptionHandler {
 
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
-                "FALHA_VALIDACAO",
+                "VALIDACAO_FALHOU",
                 "Um ou mais campos da requisição são inválidos.",
                 details
         );
@@ -60,25 +60,31 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String message = "Formato inválido para o parâmetro '" + ex.getName() + "'.";
-        return buildResponse(HttpStatus.BAD_REQUEST, "PARAMETRO_INVALIDO", message, null);
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("parametro", ex.getName());
+        if (ex.getRequiredType() != null) {
+            details.put("tipoEsperado", ex.getRequiredType().getSimpleName());
+        }
+
+        return buildResponse(HttpStatus.BAD_REQUEST, "PARAMETRO_INVALIDO", message, details);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleMessageNotReadable(HttpMessageNotReadableException ex) {
+        Throwable invalidFormat = findCauseByTypeName(ex, "InvalidFormatException");
+        if (invalidFormat != null) {
+            String campo = extractFieldPath(invalidFormat);
 
-        Throwable root = ex.getMostSpecificCause();
-
-        if (root instanceof InvalidFormatException ife) {
-            String campo = ife.getPath().stream()
-                    .map(ref -> ref.getFieldName())
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.joining("."));
+            String message = campo.isBlank()
+                    ? "Formato inválido em um campo do corpo da requisição."
+                    : "Formato inválido para o campo '" + campo + "'.";
 
             return buildResponse(BAD_REQUEST, "JSON_INVALIDO",
-                    "Formato inválido para o campo '" + campo + "'.", null);
+                    message, null);
         }
 
-        if (root instanceof JsonParseException) {
+        Throwable jsonParse = findCauseByTypeName(ex, "JsonParseException");
+        if (jsonParse != null) {
             return buildResponse(
                     BAD_REQUEST,
                     "JSON_MALFORMADO",
@@ -93,6 +99,52 @@ public class ApiExceptionHandler {
                 "Corpo da requisição inválido ou malformado.",
                 null
         );
+    }
+
+    private Throwable findCauseByTypeName(Throwable ex, String targetTypeSimpleName) {
+        Throwable current = ex;
+        while (current != null) {
+            if (isTypeInHierarchy(current.getClass(), targetTypeSimpleName)) {
+                return current;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    private boolean isTypeInHierarchy(Class<?> type, String targetTypeSimpleName) {
+        Class<?> current = type;
+        while (current != null) {
+            if (current.getSimpleName().equals(targetTypeSimpleName)) {
+                return true;
+            }
+            current = current.getSuperclass();
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractFieldPath(Throwable exception) {
+        try {
+            Object path = exception.getClass().getMethod("getPath").invoke(exception);
+            if (!(path instanceof Iterable<?> iterablePath)) {
+                return "";
+            }
+
+            List<String> fields = new ArrayList<>();
+            for (Object reference : iterablePath) {
+                if (reference == null) {
+                    continue;
+                }
+                Object fieldName = reference.getClass().getMethod("getFieldName").invoke(reference);
+                if (fieldName instanceof String field && !field.isBlank()) {
+                    fields.add(field);
+                }
+            }
+            return String.join(".", fields);
+        } catch (ReflectiveOperationException ex) {
+            return "";
+        }
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
