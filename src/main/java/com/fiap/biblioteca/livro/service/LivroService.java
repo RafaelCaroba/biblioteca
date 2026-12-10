@@ -4,6 +4,8 @@ import com.fiap.biblioteca.livro.dto.CreateLivroRequest;
 import com.fiap.biblioteca.livro.dto.LivroResponse;
 import com.fiap.biblioteca.livro.dto.UpdateLivroRequest;
 import com.fiap.biblioteca.livro.entity.Livro;
+import com.fiap.biblioteca.livro.exception.IsbnDuplicadoException;
+import com.fiap.biblioteca.livro.exception.LivroNaoEncontradoException;
 import com.fiap.biblioteca.livro.repository.LivroRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,19 +52,19 @@ public class LivroService {
     public LivroResponse buscarPorId(UUID id) {
         return livroRepository.findById(id)
                 .map(LivroResponse::fromEntity)
-                .orElseThrow(() -> new RuntimeException("Livro não encontrado para o id: " + id));
+                .orElseThrow(() -> new LivroNaoEncontradoException(id));
     }
 
     @Transactional
     public LivroResponse atualizar(UUID id, UpdateLivroRequest request) {
         Livro livro = livroRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Livro não encontrado para o id: " + id));
+                .orElseThrow(() -> new LivroNaoEncontradoException(id));
 
         if (request.isbn() != null && !request.isbn().isBlank()) {
             String novoIsbn = request.isbn().trim();
 
             if (!livro.getIsbn().equals(novoIsbn) && livroRepository.existsByIsbn(novoIsbn)) {
-                throw new RuntimeException("O ISBN da requisição já está cadastrado no sistema.");
+                throw new IsbnDuplicadoException(novoIsbn);
             }
 
             livro.setIsbn(novoIsbn);
@@ -78,7 +80,7 @@ public class LivroService {
     @Transactional
     public void deletar(UUID id) {
         if (!livroRepository.existsById(id)) {
-            throw new RuntimeException("Não existe um livro cadastrado para o id: " + id);
+            throw new LivroNaoEncontradoException(id);
         }
 
         livroRepository.deleteById(id);
@@ -87,8 +89,10 @@ public class LivroService {
 
     private void validarCamposRequest(CreateLivroRequest request) {
 
-        if (livroRepository.existsByIsbn(request.isbn().trim())) {
-            throw new RuntimeException("O ISBN da requisição já está cadastrado no sistema.");
+        String isbn = request.isbn().trim();
+
+        if (livroRepository.existsByIsbn(isbn)) {
+            throw new IsbnDuplicadoException(isbn);
         }
     }
 }
