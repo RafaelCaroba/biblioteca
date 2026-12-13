@@ -2,6 +2,11 @@ package com.fiap.biblioteca.api;
 
 import com.fiap.biblioteca.livro.exception.IsbnDuplicadoException;
 import com.fiap.biblioteca.livro.exception.LivroNaoEncontradoException;
+import com.fiap.biblioteca.emprestimo.exception.EmprestimoNaoAtivoException;
+import com.fiap.biblioteca.emprestimo.exception.EmprestimoNaoEncontradoException;
+import com.fiap.biblioteca.emprestimo.exception.ExemplarIndisponivelException;
+import com.fiap.biblioteca.emprestimo.exception.ExemplarNaoEncontradoException;
+import com.fiap.biblioteca.emprestimo.exception.UsuarioComEmprestimoAtivoException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -35,6 +40,31 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IsbnDuplicadoException.class)
     public ResponseEntity<ApiError> handleIsbnDuplicado(IsbnDuplicadoException ex) {
         return buildResponse(HttpStatus.CONFLICT, "ISBN_DUPLICADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(UsuarioComEmprestimoAtivoException.class)
+    public ResponseEntity<ApiError> handleUsuarioComEmprestimoAtivo(UsuarioComEmprestimoAtivoException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "USUARIO_COM_EMPRESTIMO_ATIVO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ExemplarIndisponivelException.class)
+    public ResponseEntity<ApiError> handleExemplarIndisponivel(ExemplarIndisponivelException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "EXEMPLAR_INDISPONIVEL", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(EmprestimoNaoAtivoException.class)
+    public ResponseEntity<ApiError> handleEmprestimoNaoAtivo(EmprestimoNaoAtivoException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "EMPRESTIMO_NAO_ATIVO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(EmprestimoNaoEncontradoException.class)
+    public ResponseEntity<ApiError> handleEmprestimoNaoEncontrado(EmprestimoNaoEncontradoException ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, "EMPRESTIMO_NAO_ENCONTRADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ExemplarNaoEncontradoException.class)
+    public ResponseEntity<ApiError> handleExemplarNaoEncontrado(ExemplarNaoEncontradoException ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, "EXEMPLAR_NAO_ENCONTRADO", ex.getMessage(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
