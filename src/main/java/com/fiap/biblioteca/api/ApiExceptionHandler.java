@@ -2,6 +2,12 @@ package com.fiap.biblioteca.api;
 
 import com.fiap.biblioteca.livro.exception.IsbnDuplicadoException;
 import com.fiap.biblioteca.livro.exception.LivroNaoEncontradoException;
+import com.fiap.biblioteca.reserva.exception.ReservaDuplicadaAtivaException;
+import com.fiap.biblioteca.reserva.exception.ReservaNaoCancelavelException;
+import com.fiap.biblioteca.reserva.exception.ReservaNaoEncontradaException;
+import com.fiap.biblioteca.reserva.exception.ReservaNaoPermitidaException;
+import com.fiap.biblioteca.usuario.exception.EmailDuplicadoException;
+import com.fiap.biblioteca.usuario.exception.UsuarioNaoEncontradoException;
 import com.fiap.biblioteca.emprestimo.exception.EmprestimoNaoAtivoException;
 import com.fiap.biblioteca.emprestimo.exception.EmprestimoNaoEncontradoException;
 import com.fiap.biblioteca.emprestimo.exception.ExemplarIndisponivelException;
@@ -42,6 +48,16 @@ public class ApiExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, "ISBN_DUPLICADO", ex.getMessage(), null);
     }
 
+    @ExceptionHandler(UsuarioNaoEncontradoException.class)
+    public ResponseEntity<ApiError> handleUsuarioNaoEncontrado(UsuarioNaoEncontradoException ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, "USUARIO_NAO_ENCONTRADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(EmailDuplicadoException.class)
+    public ResponseEntity<ApiError> handleEmailDuplicado(EmailDuplicadoException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "EMAIL_DUPLICADO", ex.getMessage(), null);
+    }
+
     @ExceptionHandler(UsuarioComEmprestimoAtivoException.class)
     public ResponseEntity<ApiError> handleUsuarioComEmprestimoAtivo(UsuarioComEmprestimoAtivoException ex) {
         return buildResponse(HttpStatus.CONFLICT, "USUARIO_COM_EMPRESTIMO_ATIVO", ex.getMessage(), null);
@@ -65,6 +81,26 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ExemplarNaoEncontradoException.class)
     public ResponseEntity<ApiError> handleExemplarNaoEncontrado(ExemplarNaoEncontradoException ex) {
         return buildResponse(HttpStatus.NOT_FOUND, "EXEMPLAR_NAO_ENCONTRADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReservaNaoEncontradaException.class)
+    public ResponseEntity<ApiError> handleReservaNaoEncontrada(ReservaNaoEncontradaException ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, "RESERVA_NAO_ENCONTRADA", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReservaDuplicadaAtivaException.class)
+    public ResponseEntity<ApiError> handleReservaDuplicadaAtiva(ReservaDuplicadaAtivaException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "RESERVA_DUPLICADA_ATIVA", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReservaNaoPermitidaException.class)
+    public ResponseEntity<ApiError> handleReservaNaoPermitida(ReservaNaoPermitidaException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "RESERVA_NAO_PERMITIDA", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ReservaNaoCancelavelException.class)
+    public ResponseEntity<ApiError> handleReservaNaoCancelavel(ReservaNaoCancelavelException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "RESERVA_NAO_CANCELAVEL", ex.getMessage(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

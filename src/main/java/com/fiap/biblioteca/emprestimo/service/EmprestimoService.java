@@ -15,6 +15,9 @@ import com.fiap.biblioteca.emprestimo.repository.EmprestimoSpecifications;
 import com.fiap.biblioteca.exemplar.entity.Exemplar;
 import com.fiap.biblioteca.exemplar.entity.ExemplarStatus;
 import com.fiap.biblioteca.exemplar.repository.ExemplarRepository;
+import com.fiap.biblioteca.reserva.service.ReservaService;
+import com.fiap.biblioteca.usuario.exception.UsuarioNaoEncontradoException;
+import com.fiap.biblioteca.usuario.repository.UsuarioRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,13 +33,18 @@ public class EmprestimoService {
 
     private final EmprestimoRepository emprestimoRepository;
     private final ExemplarRepository exemplarRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ReservaService reservaService;
 
     public EmprestimoService(
             EmprestimoRepository emprestimoRepository,
-            ExemplarRepository exemplarRepository
+            ExemplarRepository exemplarRepository,
+            UsuarioRepository usuarioRepository, ReservaService reservaService
     ) {
         this.emprestimoRepository = emprestimoRepository;
         this.exemplarRepository = exemplarRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.reservaService = reservaService;
     }
 
     @Transactional
@@ -100,13 +108,20 @@ public class EmprestimoService {
         emprestimo.setStatus(EmprestimoStatus.ENCERRADO);
         Exemplar exemplar = exemplarRepository.findById(emprestimo.getExemplarId())
                 .orElseThrow(() -> new ExemplarNaoEncontradoException(emprestimo.getExemplarId()));
-        exemplar.setStatus(ExemplarStatus.DISPONIVEL);
+        if (!reservaService.disponibilizarExemplarParaProximaReserva(
+                exemplar.getLivro().getId(),
+                exemplar.getId())) {
+            exemplar.setStatus(ExemplarStatus.DISPONIVEL);
+        }
 
         exemplarRepository.saveAndFlush(exemplar);
         return EmprestimoResponse.fromEntity(emprestimoRepository.saveAndFlush(emprestimo));
     }
 
     private void validarCriacaoEmprestimo(CreateEmprestimoRequest request) {
+        if (!usuarioRepository.existsById(request.usuarioId())) {
+            throw new UsuarioNaoEncontradoException(request.usuarioId());
+        }
 
         if (emprestimoRepository.existsByUsuarioIdAndStatus(request.usuarioId(), EmprestimoStatus.ATIVO)){
             throw new UsuarioComEmprestimoAtivoException(request.usuarioId());

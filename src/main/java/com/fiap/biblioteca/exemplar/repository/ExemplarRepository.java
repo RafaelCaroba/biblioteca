@@ -16,4 +16,6 @@ public interface ExemplarRepository extends JpaRepository<Exemplar, UUID>, JpaSp
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Exemplar> findFirstByLivroIdAndStatusOrderByCreatedAtAsc(UUID livroId, ExemplarStatus status);
+
+    boolean existsByLivroIdAndStatus(UUID livroId, ExemplarStatus status);
 }
