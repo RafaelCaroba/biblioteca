@@ -1,0 +1,365 @@
+{
+  "info": {
+    "_postman_id": "acee2a99-49aa-44dd-af47-89c776466601",
+    "name": "Biblioteca - Fluxos de teste",
+    "description": "Execute cada pasta inteira, em ordem, pelo Collection Runner, sem embaralhar. Cada fluxo cria dados próprios e os mantém no banco; use somente ambiente de teste. A primeira requisição gera ISBN-13 válido e limpa IDs anteriores. Uma falha de HTTP interrompe a execução. Valores de isbn são aleatórios: um conflito exige nova execução. Listagens usam page (índice iniciado em 0), size padrão 20 e máximo 100, com itens em content e metadados em page. Os testes são sequenciais, não verificam concorrência.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const esperado = Number(pm.info.requestName.match(/^\\[(\\d{3})\\]/)[1]);",
+          "pm.test('HTTP ' + esperado, () => pm.response.to.have.status(esperado));",
+          "if (pm.response.code !== esperado) pm.execution.setNextRequest(null);"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "isbn", "value": ""},
+    {"key": "livroId", "value": ""},
+    {"key": "usuarioId", "value": ""},
+    {"key": "usuarioReserva1Id", "value": ""},
+    {"key": "usuarioReserva2Id", "value": ""},
+    {"key": "exemplarId", "value": ""},
+    {"key": "exemplarFilaId", "value": ""},
+    {"key": "emprestimoId", "value": ""},
+    {"key": "emprestimoReservaId", "value": ""},
+    {"key": "reserva1Id", "value": ""},
+    {"key": "reserva2Id", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "01 - Empréstimo, devolução e retirada",
+      "description": "Cria livro, usuário e exemplar. Confere empréstimo, bloqueio de retirada durante o empréstimo, devolução e retirada lógica.",
+      "item": [
+        {
+          "name": "[201] Criar livro",
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": [
+              "['livroId','usuarioId','usuarioReserva1Id','usuarioReserva2Id','exemplarId','exemplarFilaId','emprestimoId','emprestimoReservaId','reserva1Id','reserva2Id'].forEach(k => pm.collectionVariables.unset(k));",
+              "const base = '978' + String(Math.floor(Math.random() * 1000000000)).padStart(9, '0');",
+              "const soma = [...base].reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0);",
+              "pm.collectionVariables.set('isbn', base + ((10 - soma % 10) % 10));"
+            ]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": [
+              "if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Livro tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('livroId', j.id); }"
+            ]}}
+          ],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"titulo\":\"Fluxo de empréstimo\",\"autor\":\"Autor de teste\",\"isbn\":\"{{isbn}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros"}
+        },
+        {
+          "name": "[201] Criar usuário",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Pessoa empréstimo\",\"email\":\"emprestimo.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Cadastrar exemplar disponível",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Exemplar disponível e identificado', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('DISPONIVEL'); }); pm.collectionVariables.set('exemplarId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"TOMBO-{{$guid}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[201] Emprestar exemplar",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Empréstimo e dados do livro corretos', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('ATIVO'); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarId')); pm.expect(j.livroId).to.eql(pm.collectionVariables.get('livroId')); pm.expect(j.titulo).to.eql('Fluxo de empréstimo'); pm.expect(j.autor).to.eql('Autor de teste'); }); pm.collectionVariables.set('emprestimoId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioId}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos"}
+        },
+        {
+          "name": "[200] Consultar top 20 livros",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Relatório inclui livro e total de empréstimos', () => { const j = pm.response.json(); pm.expect(j).to.be.an('array').and.not.empty; pm.expect(j[0].livroId).to.eql(pm.collectionVariables.get('livroId')); pm.expect(j[0].titulo).to.eql('Fluxo de empréstimo'); pm.expect(j[0].totalEmprestimos).to.eql(1); });"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/relatorios/livros-mais-emprestados"}
+        },
+        {
+          "name": "[409] Impedir baixa durante empréstimo",
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarId}}/baixa"}
+        },
+        {
+          "name": "[200] Devolver empréstimo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) { const j = pm.response.json(); pm.test('Empréstimo encerrado com data de devolução', () => { pm.expect(j.id).to.eql(pm.collectionVariables.get('emprestimoId')); pm.expect(j.status).to.eql('ENCERRADO'); pm.expect(j.dataDevolucaoEfetiva).to.be.a('string').and.not.empty; }); }"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}/devolucao"}
+        },
+        {
+          "name": "[200] Conferir exemplar devolvido",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Exemplar voltou a ficar disponível', () => pm.expect(pm.response.json().status).to.eql('DISPONIVEL'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarId}}"}
+        },
+        {
+          "name": "[200] Dar baixa no exemplar sem vínculo ativo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Exemplar baixado sem apagar histórico', () => pm.expect(pm.response.json().status).to.eql('BAIXADO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarId}}/baixa"}
+        },
+        {
+          "name": "[200] Conferir histórico preservado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Empréstimo encerrado mantém exemplar', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('ENCERRADO'); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarId')); });"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}"}
+        }
+      ]
+    },
+    {
+      "name": "02 - Reservas, fila e cancelamento",
+      "description": "Cria empréstimo e duas reservas, bloqueia duplicidade, cadastra exemplar para a fila e confirma a passagem para a próxima reserva no cancelamento.",
+      "item": [
+        {
+          "name": "[201] Criar livro para fila",
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": [
+              "['livroId','usuarioId','usuarioReserva1Id','usuarioReserva2Id','exemplarId','exemplarFilaId','emprestimoId','emprestimoReservaId','reserva1Id','reserva2Id'].forEach(k => pm.collectionVariables.unset(k));",
+              "const base = '978' + String(Math.floor(Math.random() * 1000000000)).padStart(9, '0');",
+              "const soma = [...base].reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0);",
+              "pm.collectionVariables.set('isbn', base + ((10 - soma % 10) % 10));"
+            ]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Livro tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('livroId', j.id); }"]}}
+          ],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"titulo\":\"Fluxo de reservas\",\"autor\":\"Autor de teste\",\"isbn\":\"{{isbn}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros"}
+        },
+        {
+          "name": "[201] Criar usuário do empréstimo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Pessoa empréstimo\",\"email\":\"emprestimo.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Criar primeiro usuário da fila",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioReserva1Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Primeira pessoa da fila\",\"email\":\"fila1.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Criar segundo usuário da fila",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioReserva2Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Segunda pessoa da fila\",\"email\":\"fila2.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Cadastrar exemplar inicial",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Exemplar disponível', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('DISPONIVEL'); }); pm.collectionVariables.set('exemplarId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"TOMBO-{{$guid}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[409] Impedir reserva com exemplar disponível",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Motivo: reserva não permitida', () => pm.expect(pm.response.json().code).to.eql('RESERVA_NAO_PERMITIDA'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[201] Emprestar exemplar inicial",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Empréstimo ativo', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('ATIVO'); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarId')); }); pm.collectionVariables.set('emprestimoId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioId}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos"}
+        },
+        {
+          "name": "[201] Criar primeira reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Primeira reserva pendente', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('PENDENTE'); }); pm.collectionVariables.set('reserva1Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[409] Impedir reserva ativa duplicada",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Motivo: reserva duplicada', () => pm.expect(pm.response.json().code).to.eql('RESERVA_DUPLICADA_ATIVA'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[201] Criar segunda reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Segunda reserva pendente', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('PENDENTE'); }); pm.collectionVariables.set('reserva2Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva2Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[201] Cadastrar exemplar para fila",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Exemplar direcionado à fila', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('RESERVADO_AGUARDANDO_RETIRADA'); }); pm.collectionVariables.set('exemplarFilaId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"TOMBO-{{$guid}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[200] Conferir primeira reserva atendida",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Primeira reserva recebeu exemplar e prazo', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('DISPONIBILIZADA'); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarFilaId')); pm.expect(j.dataExpiracao).to.be.a('string').and.not.empty; });"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/reservas/{{reserva1Id}}"}
+        },
+        {
+          "name": "[200] Conferir segunda reserva aguardando",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Segunda reserva continua pendente', () => pm.expect(pm.response.json().status).to.eql('PENDENTE'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/reservas/{{reserva2Id}}"}
+        },
+        {
+          "name": "[409] Impedir baixa de exemplar reservado",
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}/baixa"}
+        },
+        {
+          "name": "[200] Confirmar retirada da primeira reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) { const j = pm.response.json(); pm.test('Retirada cria empréstimo ativo com dados do livro', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.usuarioId).to.eql(pm.collectionVariables.get('usuarioReserva1Id')); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarFilaId')); pm.expect(j.livroId).to.eql(pm.collectionVariables.get('livroId')); pm.expect(j.titulo).to.eql('Fluxo de reservas'); pm.expect(j.autor).to.eql('Autor de teste'); pm.expect(j.status).to.eql('ATIVO'); }); pm.collectionVariables.set('emprestimoReservaId', j.id); }"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reserva1Id}}/retirada"}
+        },
+        {
+          "name": "[200] Conferir reserva concluída",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Reserva concluída e prazo limpo', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('CONCLUIDA'); pm.expect(j.dataExpiracao).to.be.null; });"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/reservas/{{reserva1Id}}"}
+        },
+        {
+          "name": "[200] Conferir exemplar emprestado após retirada",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Exemplar emprestado', () => pm.expect(pm.response.json().status).to.eql('EMPRESTADO'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}"}
+        },
+        {
+          "name": "[200] Devolver empréstimo da reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Empréstimo da reserva encerrado', () => pm.expect(pm.response.json().status).to.eql('ENCERRADO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoReservaId}}/devolucao"}
+        },
+        {
+          "name": "[200] Conferir exemplar repassado à segunda reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Segunda reserva recebeu exemplar', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('DISPONIBILIZADA'); pm.expect(j.exemplarId).to.eql(pm.collectionVariables.get('exemplarFilaId')); });"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/reservas/{{reserva2Id}}"}
+        },
+        {
+          "name": "[200] Cancelar segunda reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Segunda reserva cancelada', () => pm.expect(pm.response.json().status).to.eql('CANCELADA'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reserva2Id}}/cancelamento"}
+        },
+        {
+          "name": "[200] Conferir exemplar liberado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Sem fila, exemplar disponível', () => pm.expect(pm.response.json().status).to.eql('DISPONIVEL'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}"}
+        },
+        {
+          "name": "[200] Retirar exemplar liberado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Exemplar baixado', () => pm.expect(pm.response.json().status).to.eql('BAIXADO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}/baixa"}
+        },
+        {
+          "name": "[200] Devolver exemplar inicial",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Empréstimo encerrado', () => pm.expect(pm.response.json().status).to.eql('ENCERRADO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}/devolucao"}
+        },
+        {
+          "name": "[200] Conferir exemplar inicial devolvido",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Exemplar inicial disponível', () => pm.expect(pm.response.json().status).to.eql('DISPONIVEL'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarId}}"}
+        }
+      ]
+    },
+    {
+      "name": "03 - Erros por fluxo",
+      "description": "Execute a pasta inteira em ordem. Ela prepara dados próprios e verifica status e code dos erros de validação, consulta, catálogo, empréstimo, reserva e retirada.",
+      "item": [
+        {
+          "name": "[201] Preparação - criar livro",
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": [
+              "['livroId','usuarioId','usuarioReserva1Id','usuarioReserva2Id','exemplarId','exemplarFilaId','emprestimoId','reserva1Id','reserva2Id','codigoTombo'].forEach(k => pm.collectionVariables.unset(k));",
+              "const base = '978' + String(Math.floor(Math.random() * 1000000000)).padStart(9, '0');",
+              "const soma = [...base].reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0);",
+              "pm.collectionVariables.set('isbn', base + ((10 - soma % 10) % 10));",
+              "pm.collectionVariables.set('codigoTombo', pm.variables.replaceIn('TOMBO-{{$guid}}'));"
+            ]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Livro tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('livroId', j.id); }"]}}
+          ],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"titulo\":\"Fluxo de erros\",\"autor\":\"Autor de teste\",\"isbn\":\"{{isbn}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros"}
+        },
+        {
+          "name": "[201] Preparação - criar usuário do empréstimo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Pessoa empréstimo\",\"email\":\"erros.emprestimo.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Preparação - criar usuário da reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Usuário tem ID', () => pm.expect(j.id).to.be.a('string').and.not.empty); pm.collectionVariables.set('usuarioReserva1Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"nome\":\"Pessoa reserva\",\"email\":\"erros.reserva.{{$guid}}@example.com\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[201] Preparação - criar exemplar disponível",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Exemplar disponível', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('DISPONIVEL'); }); pm.collectionVariables.set('exemplarId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"{{codigoTombo}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[400] Validação - usuário sem campos obrigatórios",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 400) pm.test('Code e campos inválidos', () => { const j = pm.response.json(); pm.expect(j.code).to.eql('VALIDACAO_FALHOU'); pm.expect(j.details).to.have.property('nome'); pm.expect(j.details).to.have.property('email'); });"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"}
+        },
+        {
+          "name": "[400] Consulta - UUID inválido",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 400) pm.test('Code de parâmetro inválido', () => pm.expect(pm.response.json().code).to.eql('PARAMETRO_INVALIDO'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/livros/nao-e-uuid"}
+        },
+        {
+          "name": "[404] Consulta - livro inexistente",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 404) pm.test('Code de livro não encontrado', () => pm.expect(pm.response.json().code).to.eql('LIVRO_NAO_ENCONTRADO'));"]}}],
+          "request": {"method": "GET", "url": "{{baseUrl}}/livros/00000000-0000-0000-0000-000000000000"}
+        },
+        {
+          "name": "[409] Catálogo - ISBN duplicado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de ISBN duplicado', () => pm.expect(pm.response.json().code).to.eql('ISBN_DUPLICADO'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"titulo\":\"Outro livro\",\"autor\":\"Autor de teste\",\"isbn\":\"{{isbn}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros"}
+        },
+        {
+          "name": "[409] Catálogo - tombo duplicado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de tombo duplicado', () => pm.expect(pm.response.json().code).to.eql('CODIGO_TOMBO_DUPLICADO'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"{{codigoTombo}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[409] Reserva - exemplar disponível",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de reserva não permitida', () => pm.expect(pm.response.json().code).to.eql('RESERVA_NAO_PERMITIDA'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[201] Preparação - emprestar exemplar",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Empréstimo ativo e identificado', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('ATIVO'); }); pm.collectionVariables.set('emprestimoId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioId}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos"}
+        },
+        {
+          "name": "[409] Empréstimo - usuário já possui empréstimo ativo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de empréstimo ativo', () => pm.expect(pm.response.json().code).to.eql('USUARIO_COM_EMPRESTIMO_ATIVO'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioId}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos"}
+        },
+        {
+          "name": "[409] Empréstimo - nenhum exemplar disponível",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de exemplar indisponível', () => pm.expect(pm.response.json().code).to.eql('EXEMPLAR_INDISPONIVEL'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos"}
+        },
+        {
+          "name": "[409] Baixa - exemplar emprestado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de operação não permitida', () => pm.expect(pm.response.json().code).to.eql('EXEMPLAR_OPERACAO_NAO_PERMITIDA'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarId}}/baixa"}
+        },
+        {
+          "name": "[201] Preparação - criar reserva pendente",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Reserva pendente e identificada', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('PENDENTE'); }); pm.collectionVariables.set('reserva1Id', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[409] Reserva - retirada antes de disponibilização",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de retirada não permitida', () => pm.expect(pm.response.json().code).to.eql('RESERVA_NAO_PERMITIDA'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reserva1Id}}/retirada"}
+        },
+        {
+          "name": "[409] Reserva - duplicidade ativa",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de reserva duplicada', () => pm.expect(pm.response.json().code).to.eql('RESERVA_DUPLICADA_ATIVA'));"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"usuarioId\":\"{{usuarioReserva1Id}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas"}
+        },
+        {
+          "name": "[201] Preparação - cadastrar exemplar para reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 201) { const j = pm.response.json(); pm.test('Exemplar reservado', () => { pm.expect(j.id).to.be.a('string').and.not.empty; pm.expect(j.status).to.eql('RESERVADO_AGUARDANDO_RETIRADA'); }); pm.collectionVariables.set('exemplarFilaId', j.id); }"]}}],
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"livroId\":\"{{livroId}}\",\"codigoTombo\":\"TOMBO-{{$guid}}\"}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares"}
+        },
+        {
+          "name": "[409] Baixa - exemplar reservado",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de operação não permitida', () => pm.expect(pm.response.json().code).to.eql('EXEMPLAR_OPERACAO_NAO_PERMITIDA'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}/baixa"}
+        },
+        {
+          "name": "[200] Preparação - cancelar reserva",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Reserva cancelada', () => pm.expect(pm.response.json().status).to.eql('CANCELADA'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reserva1Id}}/cancelamento"}
+        },
+        {
+          "name": "[409] Reserva - cancelar novamente",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de reserva não cancelável', () => pm.expect(pm.response.json().code).to.eql('RESERVA_NAO_CANCELAVEL'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reserva1Id}}/cancelamento"}
+        },
+        {
+          "name": "[200] Preparação - devolver empréstimo",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.test('Empréstimo encerrado', () => pm.expect(pm.response.json().status).to.eql('ENCERRADO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}/devolucao"}
+        },
+        {
+          "name": "[409] Empréstimo - devolver novamente",
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 409) pm.test('Code de empréstimo não ativo', () => pm.expect(pm.response.json().code).to.eql('EMPRESTIMO_NAO_ATIVO'));"]}}],
+          "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}/devolucao"}
+        }
+      ]
+    }
+  ]
+}

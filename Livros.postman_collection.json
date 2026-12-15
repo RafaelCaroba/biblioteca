@@ -1,162 +1,181 @@
 {
   "info": {
     "_postman_id": "4b8e3f67-13cd-4c8f-88e8-c4252dfbe5bc",
-    "name": "Biblioteca - API Livros",
-    "description": "Collection para testar os endpoints de livros.",
+    "name": "Biblioteca - API",
+    "description": "APIs implementadas de livros, usuários, exemplares, empréstimos e reservas. Listagens usam page (índice iniciado em 0) e size (padrão 20, máximo 100), com itens em content e metadados em page. Os IDs retornados são salvos como variáveis da collection. Utilize dados e banco de teste; exclusões e cancelamentos alteram dados.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Criar livro",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"titulo\": \"Domain-Driven Design\",\n  \"autor\": \"Eric Evans\",\n  \"isbn\": \"9780321125217\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/livros",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros"
-          ]
-        }
-      },
-      "event": [
+      "name": "1. Livros",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status 201\", function () {",
-              "    pm.response.to.have.status(201);",
-              "});",
-              "",
-              "var json = pm.response.json();",
-              "if (json && json.id) {",
-              "    pm.collectionVariables.set(\"livroId\", json.id);",
-              "}"
-            ]
+          "name": "Criar livro",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"titulo\": \"Domain-Driven Design\",\n  \"autor\": \"Eric Evans\",\n  \"isbn\": \"9780321125217\"\n}", "options": {"raw": {"language": "json"}}},
+            "url": "{{baseUrl}}/livros",
+            "description": "Use um ISBN-13 válido ainda não cadastrado. Salva livroId."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('livroId', pm.response.json().id);"]}}]
+        },
+        {
+          "name": "Listar livros com filtros opcionais",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/livros?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["livros"],
+              "query": [
+                {"key": "titulo", "value": "domain", "disabled": true},
+                {"key": "autor", "value": "evans", "disabled": true},
+                {"key": "isbn", "value": "9780321125217", "disabled": true},
+                {"key": "disponivel", "value": "true", "disabled": true},
+                {"key": "page", "value": "0"},
+                {"key": "size", "value": "20"}
+              ]
+            },
+            "description": "Filtros opcionais: título/autor parciais sem diferenciar maiúsculas, ISBN exato e disponibilidade por exemplar DISPONIVEL. page começa em 0; size padrão 20, máximo 100."
           }
-        }
+        },
+        {"name": "Buscar livro por ID", "request": {"method": "GET", "url": "{{baseUrl}}/livros/{{livroId}}"}},
+        {
+          "name": "Atualizar livro",
+          "request": {"method": "PATCH", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"titulo\": \"Domain-Driven Design (Atualizado)\",\n  \"autor\": \"Eric Evans\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros/{{livroId}}"}
+        },
+        {
+          "name": "Atualizar ISBN",
+          "request": {"method": "PATCH", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"isbn\": \"9780132350884\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/livros/{{livroId}}", "description": "Use outro ISBN válido e ainda não cadastrado."}
+        },
+        {"name": "Excluir livro sem vínculos", "request": {"method": "DELETE", "url": "{{baseUrl}}/livros/{{livroId}}", "description": "Destrutivo: use apenas um livro de teste sem exemplares ou histórico."}}
       ]
     },
     {
-      "name": "Listar livros",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/livros",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Buscar livro por ID",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/livros/{{livroId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros",
-            "{{livroId}}"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Atualizar livro (PATCH)",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"titulo\": \"Domain-Driven Design (Atualizado)\",\n  \"autor\": \"Eric J. Evans\"\n}"
+      "name": "2. Usuários",
+      "item": [
+        {
+          "name": "Criar usuário do empréstimo",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"nome\": \"Pessoa do Empréstimo\",\n  \"email\": \"emprestimo.{{$guid}}@example.com\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('usuarioId', pm.response.json().id);"]}}]
         },
-        "url": {
-          "raw": "{{baseUrl}}/livros/{{livroId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros",
-            "{{livroId}}"
-          ]
-        }
-      }
-    },
-    {
-      "name": "Atualizar ISBN (PATCH)",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"isbn\": \"9780132350884\"\n}"
+        {
+          "name": "Criar usuário da reserva",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"nome\": \"Pessoa da Reserva\",\n  \"email\": \"reserva.{{$guid}}@example.com\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('usuarioReservaId', pm.response.json().id);"]}}]
         },
-        "url": {
-          "raw": "{{baseUrl}}/livros/{{livroId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros",
-            "{{livroId}}"
-          ]
-        }
-      }
+        {"name": "Listar usuários", "request": {"method": "GET", "url": "{{baseUrl}}/usuarios?page=0&size=20"}},
+        {"name": "Buscar usuário por ID", "request": {"method": "GET", "url": "{{baseUrl}}/usuarios/{{usuarioId}}"}},
+        {"name": "Atualizar usuário", "request": {"method": "PUT", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"nome\": \"Pessoa Atualizada\",\n  \"email\": \"atualizado.{{$guid}}@example.com\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/usuarios/{{usuarioId}}"}},
+        {"name": "Listar reservas do usuário", "request": {"method": "GET", "url": "{{baseUrl}}/usuarios/{{usuarioReservaId}}/reservas?page=0&size=20"}},
+        {"name": "Excluir usuário sem vínculos", "request": {"method": "DELETE", "url": "{{baseUrl}}/usuarios/{{usuarioId}}", "description": "Destrutivo: use apenas usuário de teste sem empréstimos ou reservas."}}
+      ]
     },
     {
-      "name": "Deletar livro",
-      "request": {
-        "method": "DELETE",
-        "url": {
-          "raw": "{{baseUrl}}/livros/{{livroId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "livros",
-            "{{livroId}}"
-          ]
+      "name": "3. Exemplares",
+      "item": [
+        {
+          "name": "Criar exemplar",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"livroId\": \"{{livroId}}\",\n  \"codigoTombo\": \"TOMBO-{{$guid}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares", "description": "Salva exemplarId. Se houver reserva pendente, será destinado à fila."},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('exemplarId', pm.response.json().id);"]}}]
+        },
+        {
+          "name": "Criar segundo exemplar para fila",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"livroId\": \"{{livroId}}\",\n  \"codigoTombo\": \"TOMBO-{{$guid}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares", "description": "Execute depois de criar uma reserva pendente. Salva exemplarFilaId."},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('exemplarFilaId', pm.response.json().id);"]}}]
+        },
+        {"name": "Listar exemplares", "request": {"method": "GET", "url": "{{baseUrl}}/exemplares?page=0&size=20"}},
+        {"name": "Buscar exemplar por ID", "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarId}}"}},
+        {"name": "Buscar exemplar da fila", "request": {"method": "GET", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}"}},
+        {"name": "Atualizar código de tombo", "request": {"method": "PUT", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"codigoTombo\": \"TOMBO-ATUALIZADO-{{$guid}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/exemplares/{{exemplarId}}"}},
+        {"name": "Dar baixa no exemplar", "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarId}}/baixa", "description": "Muda o status para BAIXADO; retorna 409 se houver vínculo ativo. Faça a baixa apenas após os testes que dependem do exemplar."}},
+        {"name": "Tentar dar baixa no exemplar da fila", "request": {"method": "PATCH", "url": "{{baseUrl}}/exemplares/{{exemplarFilaId}}/baixa", "description": "Enquanto reservado, deve retornar 409; depois do cancelamento, a baixa pode ser feita."}}
+      ]
+    },
+    {
+      "name": "4. Empréstimos",
+      "item": [
+        {
+          "name": "Criar empréstimo",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"usuarioId\": \"{{usuarioId}}\",\n  \"livroId\": \"{{livroId}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/emprestimos", "description": "Salva o ID retornado em emprestimoId."},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criado: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) {", "    const id = pm.response.json().id;", "    pm.test('Empréstimo possui ID', () => pm.expect(id).to.be.a('string').and.not.empty);", "    if (id) pm.collectionVariables.set('emprestimoId', id);", "}"]}}]
+        },
+        {
+          "name": "Listar empréstimos com filtros opcionais",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/emprestimos?usuarioId={{usuarioId}}&page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["emprestimos"],
+              "query": [
+                {"key": "usuarioId", "value": "{{usuarioId}}"},
+                {"key": "exemplarId", "value": "{{exemplarId}}", "disabled": true},
+                {"key": "status", "value": "ATIVO", "disabled": true},
+                {"key": "dataEmprestimoInicio", "value": "2026-01-01", "disabled": true},
+                {"key": "dataEmprestimoFim", "value": "2026-12-31", "disabled": true},
+                {"key": "somenteAtrasados", "value": "true", "disabled": true},
+                {"key": "page", "value": "0"},
+                {"key": "size", "value": "20"}
+              ]
+            }
+          }
+        },
+        {"name": "Buscar empréstimo por ID", "request": {"method": "GET", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}"}},
+        {"name": "Devolver empréstimo", "request": {"method": "PATCH", "url": "{{baseUrl}}/emprestimos/{{emprestimoId}}/devolucao", "description": "Sem fila, o exemplar volta a DISPONIVEL."}}
+      ]
+    },
+    {
+      "name": "5. Reservas",
+      "item": [
+        {
+          "name": "Criar reserva",
+          "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\n  \"usuarioId\": \"{{usuarioReservaId}}\",\n  \"livroId\": \"{{livroId}}\"\n}", "options": {"raw": {"language": "json"}}}, "url": "{{baseUrl}}/reservas", "description": "O livro não pode ter exemplar disponível. Salva reservaId."},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Criada: 201', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('reservaId', pm.response.json().id);"]}}]
+        },
+        {
+          "name": "Listar reservas com filtros opcionais",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/reservas?usuarioId={{usuarioReservaId}}&page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["reservas"],
+              "query": [
+                {"key": "usuarioId", "value": "{{usuarioReservaId}}"},
+                {"key": "livroId", "value": "{{livroId}}", "disabled": true},
+                {"key": "status", "value": "PENDENTE", "disabled": true},
+                {"key": "page", "value": "0"},
+                {"key": "size", "value": "20"}
+              ]
+            }
+          }
+        },
+        {"name": "Buscar reserva por ID", "request": {"method": "GET", "url": "{{baseUrl}}/reservas/{{reservaId}}"}},
+        {"name": "Confirmar retirada da reserva", "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reservaId}}/retirada", "description": "Somente para reserva DISPONIBILIZADA dentro do prazo. Cria o empréstimo e retorna EmprestimoResponse."}, "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["if (pm.response.code === 200) pm.collectionVariables.set('emprestimoReservaId', pm.response.json().id);"]}}]},
+        {"name": "Cancelar reserva", "request": {"method": "PATCH", "url": "{{baseUrl}}/reservas/{{reservaId}}/cancelamento", "description": "Se estiver disponibilizada, devolve o exemplar à fila ou à disponibilidade."}}
+      ]
+    },
+    {
+      "name": "6. Relatórios",
+      "item": [
+        {
+          "name": "Top 20 livros mais emprestados",
+          "request": {"method": "GET", "url": "{{baseUrl}}/relatorios/livros-mais-emprestados"}
         }
-      }
+      ]
     }
   ],
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "livroId",
-      "value": ""
-    }
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "livroId", "value": ""},
+    {"key": "usuarioId", "value": ""},
+    {"key": "usuarioReservaId", "value": ""},
+    {"key": "exemplarId", "value": ""},
+    {"key": "exemplarFilaId", "value": ""},
+    {"key": "emprestimoId", "value": ""},
+    {"key": "emprestimoReservaId", "value": ""},
+    {"key": "reservaId", "value": ""}
   ]
 }
