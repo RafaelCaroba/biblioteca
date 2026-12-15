@@ -13,6 +13,8 @@ import com.fiap.biblioteca.emprestimo.exception.EmprestimoNaoEncontradoException
 import com.fiap.biblioteca.emprestimo.exception.ExemplarIndisponivelException;
 import com.fiap.biblioteca.emprestimo.exception.ExemplarNaoEncontradoException;
 import com.fiap.biblioteca.emprestimo.exception.UsuarioComEmprestimoAtivoException;
+import com.fiap.biblioteca.exemplar.exception.CodigoTomboDuplicadoException;
+import com.fiap.biblioteca.exemplar.exception.ExemplarOperacaoNaoPermitidaException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -81,6 +83,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ExemplarNaoEncontradoException.class)
     public ResponseEntity<ApiError> handleExemplarNaoEncontrado(ExemplarNaoEncontradoException ex) {
         return buildResponse(HttpStatus.NOT_FOUND, "EXEMPLAR_NAO_ENCONTRADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(CodigoTomboDuplicadoException.class)
+    public ResponseEntity<ApiError> handleCodigoTomboDuplicado(CodigoTomboDuplicadoException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "CODIGO_TOMBO_DUPLICADO", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ExemplarOperacaoNaoPermitidaException.class)
+    public ResponseEntity<ApiError> handleExemplarOperacaoNaoPermitida(ExemplarOperacaoNaoPermitidaException ex) {
+        return buildResponse(HttpStatus.CONFLICT, "EXEMPLAR_OPERACAO_NAO_PERMITIDA", ex.getMessage(), null);
     }
 
     @ExceptionHandler(ReservaNaoEncontradaException.class)

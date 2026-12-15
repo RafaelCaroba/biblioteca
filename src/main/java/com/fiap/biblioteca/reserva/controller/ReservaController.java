@@ -1,11 +1,16 @@
 package com.fiap.biblioteca.reserva.controller;
 
+import com.fiap.biblioteca.emprestimo.dto.EmprestimoResponse;
 import com.fiap.biblioteca.reserva.dto.CreateReservaRequest;
 import com.fiap.biblioteca.reserva.dto.ReservaFiltroRequest;
 import com.fiap.biblioteca.reserva.dto.ReservaResponse;
 import com.fiap.biblioteca.reserva.entity.ReservaStatus;
 import com.fiap.biblioteca.reserva.service.ReservaService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -41,17 +45,27 @@ public class ReservaController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ReservaResponse>> buscarReservas(
+    public ResponseEntity<Page<ReservaResponse>> buscarReservas(
             @RequestParam(required = false) UUID usuarioId,
             @RequestParam(required = false) UUID livroId,
-            @RequestParam(required = false) ReservaStatus status
+            @RequestParam(required = false) ReservaStatus status,
+            @PageableDefault(
+                    size = 20,
+                    sort = {"dataReserva", "createdAt", "id"},
+                    direction = Sort.Direction.ASC
+            ) Pageable pageable
     ) {
         ReservaFiltroRequest filtro = new ReservaFiltroRequest(usuarioId, livroId, status);
-        return ResponseEntity.ok(reservaService.buscarReservas(filtro));
+        return ResponseEntity.ok(reservaService.buscarReservas(filtro, pageable));
     }
 
     @PatchMapping("/{id}/cancelamento")
     public ResponseEntity<ReservaResponse> cancelarReserva(@PathVariable UUID id) {
         return ResponseEntity.ok(reservaService.cancelarReserva(id));
+    }
+
+    @PatchMapping("/{id}/retirada")
+    public ResponseEntity<EmprestimoResponse> confirmarRetirada(@PathVariable UUID id) {
+        return ResponseEntity.ok(reservaService.confirmarRetirada(id));
     }
 }

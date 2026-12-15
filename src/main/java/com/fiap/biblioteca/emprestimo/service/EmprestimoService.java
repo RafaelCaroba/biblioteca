@@ -18,13 +18,14 @@ import com.fiap.biblioteca.exemplar.repository.ExemplarRepository;
 import com.fiap.biblioteca.reserva.service.ReservaService;
 import com.fiap.biblioteca.usuario.exception.UsuarioNaoEncontradoException;
 import com.fiap.biblioteca.usuario.repository.UsuarioRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -32,16 +33,19 @@ import java.util.UUID;
 public class EmprestimoService {
 
     private final EmprestimoRepository emprestimoRepository;
+    private final EmprestimoResponseMapper emprestimoResponseMapper;
     private final ExemplarRepository exemplarRepository;
     private final UsuarioRepository usuarioRepository;
     private final ReservaService reservaService;
 
     public EmprestimoService(
             EmprestimoRepository emprestimoRepository,
+            EmprestimoResponseMapper emprestimoResponseMapper,
             ExemplarRepository exemplarRepository,
             UsuarioRepository usuarioRepository, ReservaService reservaService
     ) {
         this.emprestimoRepository = emprestimoRepository;
+        this.emprestimoResponseMapper = emprestimoResponseMapper;
         this.exemplarRepository = exemplarRepository;
         this.usuarioRepository = usuarioRepository;
         this.reservaService = reservaService;
@@ -64,58 +68,41 @@ public class EmprestimoService {
         );
 
         exemplarRepository.save(exemplarDisponivel);
-        return EmprestimoResponse.fromEntity(emprestimoRepository.saveAndFlush(emprestimo));
+        Emprestimo salvo = emprestimoRepository.saveAndFlush(emprestimo);
+        return emprestimoResponseMapper.toResponse(salvo);
     }
 
     @Transactional(readOnly = true)
-    public List<EmprestimoResponse> buscarEmprestimos() {
-        return buscarEmprestimos(new EmprestimoFiltroRequest(
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-        ));
-    }
-
-    @Transactional(readOnly = true)
-    public List<EmprestimoResponse> buscarEmprestimos(EmprestimoFiltroRequest filtro) {
-        return emprestimoRepository.findAll(EmprestimoSpecifications.comFiltro(filtro))
-                .stream()
-                .map(EmprestimoResponse::fromEntity)
-                .toList();
+    public Page<EmprestimoResponse> buscarEmprestimos(EmprestimoFiltroRequest filtro, Pageable pageable) {
+        return emprestimoResponseMapper.toPage(
+                emprestimoRepository.findAll(EmprestimoSpecifications.comFiltro(filtro), pageable)
+        );
     }
 
     @Transactional(readOnly = true)
     public EmprestimoResponse buscarEmprestimoPorId(UUID emprestimoId) {
         return emprestimoRepository.findById(emprestimoId)
-                .map(EmprestimoResponse::fromEntity)
+                .map(emprestimoResponseMapper::toResponse)
                 .orElseThrow(() -> new EmprestimoNaoEncontradoException(emprestimoId));
     }
 
     @Transactional
     public EmprestimoResponse devolverEmprestimo(UUID emprestimoId) {
 
-        Emprestimo emprestimo = emprestimoRepository.findById(emprestimoId)
+        Emprestimo emprestimo = emprestimoRepository.findByIdForUpdate(emprestimoId)
                 .orElseThrow(() ->  new EmprestimoNaoEncontradoException(emprestimoId));
 
         if (emprestimo.getStatus() != EmprestimoStatus.ATIVO) {
             throw new EmprestimoNaoAtivoException(emprestimoId);
         }
 
+        Exemplar exemplar = exemplarRepository.findByIdForUpdate(emprestimo.getExemplarId())
+                .orElseThrow(() -> new ExemplarNaoEncontradoException(emprestimo.getExemplarId()));
         emprestimo.setDataDevolucaoEfetiva(LocalDate.now(ZoneId.of("America/Sao_Paulo")));
         emprestimo.setStatus(EmprestimoStatus.ENCERRADO);
-        Exemplar exemplar = exemplarRepository.findById(emprestimo.getExemplarId())
-                .orElseThrow(() -> new ExemplarNaoEncontradoException(emprestimo.getExemplarId()));
-        if (!reservaService.disponibilizarExemplarParaProximaReserva(
-                exemplar.getLivro().getId(),
-                exemplar.getId())) {
-            exemplar.setStatus(ExemplarStatus.DISPONIVEL);
-        }
-
-        exemplarRepository.saveAndFlush(exemplar);
-        return EmprestimoResponse.fromEntity(emprestimoRepository.saveAndFlush(emprestimo));
+        emprestimoRepository.saveAndFlush(emprestimo);
+        reservaService.devolverExemplarParaCirculacao(exemplar);
+        return emprestimoResponseMapper.toResponse(emprestimo);
     }
 
     private void validarCriacaoEmprestimo(CreateEmprestimoRequest request) {

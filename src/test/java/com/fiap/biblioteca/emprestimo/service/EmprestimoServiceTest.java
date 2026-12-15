@@ -11,6 +11,7 @@ import com.fiap.biblioteca.emprestimo.exception.ExemplarIndisponivelException;
 import com.fiap.biblioteca.emprestimo.exception.ExemplarNaoEncontradoException;
 import com.fiap.biblioteca.emprestimo.exception.UsuarioComEmprestimoAtivoException;
 import com.fiap.biblioteca.emprestimo.repository.EmprestimoRepository;
+import com.fiap.biblioteca.emprestimo.service.EmprestimoResponseMapper;
 import com.fiap.biblioteca.exemplar.entity.Exemplar;
 import com.fiap.biblioteca.exemplar.entity.ExemplarStatus;
 import com.fiap.biblioteca.exemplar.repository.ExemplarRepository;
@@ -24,6 +25,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -44,6 +49,9 @@ class EmprestimoServiceTest {
 
     @Mock
     private EmprestimoRepository emprestimoRepository;
+
+    @Mock
+    private EmprestimoResponseMapper emprestimoResponseMapper;
 
     @Mock
     private ExemplarRepository exemplarRepository;
@@ -81,10 +89,17 @@ class EmprestimoServiceTest {
         when(usuarioRepository.existsById(usuarioId)).thenReturn(true);
         when(exemplarRepository.findFirstByLivroIdAndStatusOrderByCreatedAtAsc(livroId, ExemplarStatus.DISPONIVEL))
                 .thenReturn(Optional.of(exemplar));
-        when(emprestimoRepository.saveAndFlush(any(Emprestimo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(emprestimoRepository.saveAndFlush(any(Emprestimo.class))).thenAnswer(invocation -> {
+            Emprestimo emprestimo = invocation.getArgument(0);
+            emprestimo.setId(emprestimoId);
+            return emprestimo;
+        });
+        when(emprestimoResponseMapper.toResponse(any(Emprestimo.class)))
+                .thenAnswer(invocation -> responseFor(invocation.getArgument(0)));
 
         EmprestimoResponse response = emprestimoService.criarEmprestimo(request);
 
+        assertEquals(emprestimoId, response.id());
         assertEquals(usuarioId, response.usuarioId());
         assertEquals(exemplarId, response.exemplarId());
         assertEquals(EmprestimoStatus.ATIVO, response.status());
@@ -127,10 +142,14 @@ class EmprestimoServiceTest {
     @Test
     void buscarEmprestimoPorIdDeveRetornarQuandoEncontrado() {
         Emprestimo emprestimo = new Emprestimo(usuarioId, exemplarId, LocalDate.now(), LocalDate.now().plusDays(14), EmprestimoStatus.ATIVO);
+        emprestimo.setId(emprestimoId);
         when(emprestimoRepository.findById(emprestimoId)).thenReturn(Optional.of(emprestimo));
+        when(emprestimoResponseMapper.toResponse(emprestimo))
+                .thenAnswer(invocation -> responseFor(invocation.getArgument(0)));
 
         EmprestimoResponse response = emprestimoService.buscarEmprestimoPorId(emprestimoId);
 
+        assertEquals(emprestimoId, response.id());
         assertEquals(usuarioId, response.usuarioId());
         assertEquals(exemplarId, response.exemplarId());
     }
@@ -145,46 +164,54 @@ class EmprestimoServiceTest {
     void buscarEmprestimosComFiltroDeveDelegarParaSpecification() {
         EmprestimoFiltroRequest filtro = new EmprestimoFiltroRequest(usuarioId, null, EmprestimoStatus.ATIVO, null, null, null);
         Emprestimo emprestimo = new Emprestimo(usuarioId, exemplarId, LocalDate.now(), LocalDate.now().plusDays(14), EmprestimoStatus.ATIVO);
-        when(emprestimoRepository.findAll(any(Specification.class))).thenReturn(List.of(emprestimo));
+        emprestimo.setId(emprestimoId);
+        Pageable pageable = PageRequest.of(0, 20);
+        Page<Emprestimo> emprestimos = new PageImpl<>(List.of(emprestimo), pageable, 1);
+        Page<EmprestimoResponse> responses = new PageImpl<>(List.of(responseFor(emprestimo)), pageable, 1);
+        when(emprestimoRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emprestimos);
+        when(emprestimoResponseMapper.toPage(emprestimos)).thenReturn(responses);
 
-        List<EmprestimoResponse> resultado = emprestimoService.buscarEmprestimos(filtro);
+        Page<EmprestimoResponse> resultado = emprestimoService.buscarEmprestimos(filtro, pageable);
 
-        assertEquals(1, resultado.size());
-        verify(emprestimoRepository).findAll(any(Specification.class));
+        assertEquals(1, resultado.getTotalElements());
+        assertEquals(emprestimoId, resultado.getContent().getFirst().id());
+        verify(emprestimoRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
     void devolverEmprestimoDeveEncerrarQuandoAtivo() {
         Emprestimo emprestimo = new Emprestimo(usuarioId, exemplarId, LocalDate.now().minusDays(5), LocalDate.now().plusDays(9), EmprestimoStatus.ATIVO);
+        emprestimo.setId(emprestimoId);
         Exemplar exemplar = new Exemplar();
         Livro livro = new Livro();
         livro.setId(livroId);
         exemplar.setId(exemplarId);
         exemplar.setLivro(livro);
         exemplar.setStatus(ExemplarStatus.EMPRESTADO);
-        when(emprestimoRepository.findById(emprestimoId)).thenReturn(Optional.of(emprestimo));
-        when(exemplarRepository.findById(exemplarId)).thenReturn(Optional.of(exemplar));
-        when(reservaService.disponibilizarExemplarParaProximaReserva(livroId, exemplarId)).thenReturn(false);
+        when(emprestimoRepository.findByIdForUpdate(emprestimoId)).thenReturn(Optional.of(emprestimo));
+        when(exemplarRepository.findByIdForUpdate(exemplarId)).thenReturn(Optional.of(exemplar));
         when(emprestimoRepository.saveAndFlush(any(Emprestimo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(emprestimoResponseMapper.toResponse(emprestimo))
+                .thenAnswer(invocation -> responseFor(invocation.getArgument(0)));
 
         EmprestimoResponse response = emprestimoService.devolverEmprestimo(emprestimoId);
 
+        assertEquals(emprestimoId, response.id());
         assertEquals(EmprestimoStatus.ENCERRADO, response.status());
         assertNotNull(response.dataDevolucaoEfetiva());
-        assertEquals(ExemplarStatus.DISPONIVEL, exemplar.getStatus());
-        verify(exemplarRepository).saveAndFlush(exemplar);
+        verify(reservaService).devolverExemplarParaCirculacao(exemplar);
     }
 
     @Test
     void devolverEmprestimoDeveFalharQuandoNaoEncontrado() {
-        when(emprestimoRepository.findById(emprestimoId)).thenReturn(Optional.empty());
+        when(emprestimoRepository.findByIdForUpdate(emprestimoId)).thenReturn(Optional.empty());
         assertThrows(EmprestimoNaoEncontradoException.class, () -> emprestimoService.devolverEmprestimo(emprestimoId));
     }
 
     @Test
     void devolverEmprestimoDeveFalharQuandoNaoAtivo() {
         Emprestimo emprestimo = new Emprestimo(usuarioId, exemplarId, LocalDate.now().minusDays(5), LocalDate.now().plusDays(9), EmprestimoStatus.ENCERRADO);
-        when(emprestimoRepository.findById(emprestimoId)).thenReturn(Optional.of(emprestimo));
+        when(emprestimoRepository.findByIdForUpdate(emprestimoId)).thenReturn(Optional.of(emprestimo));
 
         assertThrows(EmprestimoNaoAtivoException.class, () -> emprestimoService.devolverEmprestimo(emprestimoId));
     }
@@ -192,9 +219,26 @@ class EmprestimoServiceTest {
     @Test
     void devolverEmprestimoDeveFalharQuandoExemplarNaoEncontrado() {
         Emprestimo emprestimo = new Emprestimo(usuarioId, exemplarId, LocalDate.now().minusDays(5), LocalDate.now().plusDays(9), EmprestimoStatus.ATIVO);
-        when(emprestimoRepository.findById(emprestimoId)).thenReturn(Optional.of(emprestimo));
-        when(exemplarRepository.findById(exemplarId)).thenReturn(Optional.empty());
+        when(emprestimoRepository.findByIdForUpdate(emprestimoId)).thenReturn(Optional.of(emprestimo));
+        when(exemplarRepository.findByIdForUpdate(exemplarId)).thenReturn(Optional.empty());
 
         assertThrows(ExemplarNaoEncontradoException.class, () -> emprestimoService.devolverEmprestimo(emprestimoId));
+    }
+
+    private EmprestimoResponse responseFor(Emprestimo emprestimo) {
+        return new EmprestimoResponse(
+                emprestimo.getId(),
+                emprestimo.getUsuarioId(),
+                emprestimo.getExemplarId(),
+                livroId,
+                "Livro",
+                "Autor",
+                emprestimo.getDataEmprestimo(),
+                emprestimo.getDataPrevistaDevolucao(),
+                emprestimo.getDataDevolucaoEfetiva(),
+                emprestimo.getStatus(),
+                null,
+                null
+        );
     }
 }

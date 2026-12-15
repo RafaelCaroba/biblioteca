@@ -9,8 +9,12 @@ import java.util.UUID;
 
 public record EmprestimoResponse(
 
+        UUID id,
         UUID usuarioId,
         UUID exemplarId,
+        UUID livroId,
+        String titulo,
+        String autor,
         LocalDate dataEmprestimo,
         LocalDate dataPrevistaDevolucao,
         LocalDate dataDevolucaoEfetiva,
@@ -20,10 +24,14 @@ public record EmprestimoResponse(
 
 ) {
 
-    public static EmprestimoResponse fromEntity(Emprestimo emprestimo) {
+    public static EmprestimoResponse fromEntity(Emprestimo emprestimo, UUID livroId, String titulo, String autor) {
         return new EmprestimoResponse(
+                emprestimo.getId(),
                 emprestimo.getUsuarioId(),
                 emprestimo.getExemplarId(),
+                livroId,
+                titulo,
+                autor,
                 emprestimo.getDataEmprestimo(),
                 emprestimo.getDataPrevistaDevolucao(),
                 emprestimo.getDataDevolucaoEfetiva(),
