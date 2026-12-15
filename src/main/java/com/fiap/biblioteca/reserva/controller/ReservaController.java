@@ -6,6 +6,8 @@ import com.fiap.biblioteca.reserva.dto.ReservaFiltroRequest;
 import com.fiap.biblioteca.reserva.dto.ReservaResponse;
 import com.fiap.biblioteca.reserva.entity.ReservaStatus;
 import com.fiap.biblioteca.reserva.service.ReservaService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +28,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/reservas")
+@Tag(name = "Reservas")
 public class ReservaController {
 
     private final ReservaService reservaService;
@@ -35,6 +38,7 @@ public class ReservaController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Reserva criada")
     public ResponseEntity<ReservaResponse> criarReserva(@RequestBody @Valid CreateReservaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reservaService.criarReserva(request));
     }

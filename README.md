@@ -23,3 +23,13 @@ já inicializado, alterar essa variável não modifica a senha existente no banc
 
 O Compose reutiliza o volume existente: se ele contiver dados ou um schema antigo, faça
 backup e verifique a compatibilidade das migrações antes de iniciar a aplicação.
+
+## Documentação da API
+
+Com a aplicação em execução, acesse a interface interativa em
+`http://localhost:8080/swagger-ui.html`. O documento OpenAPI em JSON está disponível em
+`http://localhost:8080/v3/api-docs`.
+
+O Swagger UI permite enviar requisições que alteram dados reais do banco configurado.
+Use uma base de testes para experimentar os fluxos. A documentação detalhada das regras
+de negócio e das respostas de erro ainda está em construção.

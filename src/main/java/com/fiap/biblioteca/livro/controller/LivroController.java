@@ -5,6 +5,8 @@ import com.fiap.biblioteca.livro.dto.LivroFiltroRequest;
 import com.fiap.biblioteca.livro.dto.LivroResponse;
 import com.fiap.biblioteca.livro.dto.UpdateLivroRequest;
 import com.fiap.biblioteca.livro.service.LivroService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +20,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/livros")
+@Tag(name = "Livros")
 public class LivroController {
 
     private final LivroService livroService;
@@ -27,6 +30,7 @@ public class LivroController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Livro criado")
     public ResponseEntity<LivroResponse> criarLivro(
             @RequestBody @Valid CreateLivroRequest request) {
 
@@ -58,6 +62,7 @@ public class LivroController {
     }
 
     @DeleteMapping("/{id}")
+    @ApiResponse(responseCode = "204", description = "Livro excluído")
     public ResponseEntity<Void> deletarLivro(@PathVariable UUID id) {
         livroService.deletar(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();

@@ -7,6 +7,8 @@ import com.fiap.biblioteca.reserva.dto.ReservaFiltroRequest;
 import com.fiap.biblioteca.reserva.dto.ReservaResponse;
 import com.fiap.biblioteca.reserva.service.ReservaService;
 import com.fiap.biblioteca.usuario.service.UsuarioService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/usuarios")
+@Tag(name = "Usuários")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
@@ -38,6 +41,7 @@ public class UsuarioController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Usuário criado")
     public ResponseEntity<UsuarioResponse> criarUsuario(@RequestBody @Valid CreateUsuarioRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.criar(request));
     }
@@ -60,6 +64,7 @@ public class UsuarioController {
     }
 
     @DeleteMapping("/{id}")
+    @ApiResponse(responseCode = "204", description = "Usuário excluído")
     public ResponseEntity<Void> deletarUsuario(@PathVariable UUID id) {
         usuarioService.deletar(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();

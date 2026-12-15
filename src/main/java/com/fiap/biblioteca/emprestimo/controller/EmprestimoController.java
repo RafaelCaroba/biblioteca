@@ -5,6 +5,8 @@ import com.fiap.biblioteca.emprestimo.dto.EmprestimoFiltroRequest;
 import com.fiap.biblioteca.emprestimo.dto.EmprestimoResponse;
 import com.fiap.biblioteca.emprestimo.entity.EmprestimoStatus;
 import com.fiap.biblioteca.emprestimo.service.EmprestimoService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/emprestimos")
+@Tag(name = "Empréstimos")
 public class EmprestimoController {
 
     private final EmprestimoService emprestimoService;
@@ -36,6 +39,7 @@ public class EmprestimoController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Empréstimo criado")
     public ResponseEntity<EmprestimoResponse> criarEmprestimo(
             @RequestBody @Valid CreateEmprestimoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(emprestimoService.criarEmprestimo(request));

@@ -4,6 +4,8 @@ import com.fiap.biblioteca.exemplar.dto.CreateExemplarRequest;
 import com.fiap.biblioteca.exemplar.dto.ExemplarResponse;
 import com.fiap.biblioteca.exemplar.dto.UpdateExemplarRequest;
 import com.fiap.biblioteca.exemplar.service.ExemplarService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +26,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/exemplares")
+@Tag(name = "Exemplares")
 public class ExemplarController {
     private final ExemplarService exemplarService;
 
@@ -44,6 +47,7 @@ public class ExemplarController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Exemplar criado")
     public ResponseEntity<ExemplarResponse> criar(@RequestBody @Valid CreateExemplarRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(exemplarService.criar(request));
     }

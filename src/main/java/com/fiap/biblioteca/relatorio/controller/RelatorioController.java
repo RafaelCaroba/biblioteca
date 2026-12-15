@@ -2,6 +2,7 @@ package com.fiap.biblioteca.relatorio.controller;
 
 import com.fiap.biblioteca.relatorio.dto.LivroMaisEmprestadoResponse;
 import com.fiap.biblioteca.relatorio.service.RelatorioService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +12,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/relatorios")
+@Tag(name = "Relatórios")
 public class RelatorioController {
 
     private final RelatorioService relatorioService;
