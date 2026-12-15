@@ -7,10 +7,11 @@ import com.fiap.biblioteca.usuario.entity.Usuario;
 import com.fiap.biblioteca.usuario.exception.EmailDuplicadoException;
 import com.fiap.biblioteca.usuario.exception.UsuarioNaoEncontradoException;
 import com.fiap.biblioteca.usuario.repository.UsuarioRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -39,11 +40,8 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
-    public List<UsuarioResponse> listarTodos() {
-        return usuarioRepository.findAll()
-                .stream()
-                .map(UsuarioResponse::fromEntity)
-                .toList();
+    public Page<UsuarioResponse> listarTodos(Pageable pageable) {
+        return usuarioRepository.findAll(pageable).map(UsuarioResponse::fromEntity);
     }
 
     @Transactional(readOnly = true)

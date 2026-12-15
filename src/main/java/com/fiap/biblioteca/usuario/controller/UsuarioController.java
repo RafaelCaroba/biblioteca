@@ -8,6 +8,10 @@ import com.fiap.biblioteca.reserva.dto.ReservaResponse;
 import com.fiap.biblioteca.reserva.service.ReservaService;
 import com.fiap.biblioteca.usuario.service.UsuarioService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -40,8 +43,10 @@ public class UsuarioController {
     }
 
     @GetMapping
-    public ResponseEntity<List<UsuarioResponse>> listarUsuarios() {
-        return ResponseEntity.ok(usuarioService.listarTodos());
+    public ResponseEntity<Page<UsuarioResponse>> listarUsuarios(
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable
+    ) {
+        return ResponseEntity.ok(usuarioService.listarTodos(pageable));
     }
 
     @GetMapping("/{id}")
@@ -61,7 +66,11 @@ public class UsuarioController {
     }
 
     @GetMapping("/{id}/reservas")
-    public ResponseEntity<List<ReservaResponse>> buscarReservasDoUsuario(@PathVariable UUID id) {
-        return ResponseEntity.ok(reservaService.buscarReservas(new ReservaFiltroRequest(id, null, null)));
+    public ResponseEntity<Page<ReservaResponse>> buscarReservasDoUsuario(
+            @PathVariable UUID id,
+            @PageableDefault(size = 20, sort = {"dataReserva", "createdAt", "id"}) Pageable pageable
+    ) {
+        return ResponseEntity.ok(reservaService.buscarReservas(
+                new ReservaFiltroRequest(id, null, null), pageable));
     }
 }

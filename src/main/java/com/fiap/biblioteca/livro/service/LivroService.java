@@ -1,17 +1,19 @@
 package com.fiap.biblioteca.livro.service;
 
 import com.fiap.biblioteca.livro.dto.CreateLivroRequest;
+import com.fiap.biblioteca.livro.dto.LivroFiltroRequest;
 import com.fiap.biblioteca.livro.dto.LivroResponse;
 import com.fiap.biblioteca.livro.dto.UpdateLivroRequest;
 import com.fiap.biblioteca.livro.entity.Livro;
 import com.fiap.biblioteca.livro.exception.IsbnDuplicadoException;
 import com.fiap.biblioteca.livro.exception.LivroNaoEncontradoException;
 import com.fiap.biblioteca.livro.repository.LivroRepository;
+import com.fiap.biblioteca.livro.repository.LivroSpecifications;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import org.springframework.data.domain.Pageable;
 import java.util.UUID;
 
 @Slf4j
@@ -41,11 +43,9 @@ public class LivroService {
     }
 
     @Transactional(readOnly = true)
-    public List<LivroResponse> listarTodos() {
-        return livroRepository.findAll()
-                .stream()
-                .map(LivroResponse::fromEntity)
-                .toList();
+    public Page<LivroResponse> listarTodos(LivroFiltroRequest filtro, Pageable pageable) {
+        return livroRepository.findAll(LivroSpecifications.comFiltro(filtro), pageable)
+                .map(LivroResponse::fromEntity);
     }
 
     @Transactional(readOnly = true)

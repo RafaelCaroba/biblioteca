@@ -1,15 +1,19 @@
 package com.fiap.biblioteca.livro.controller;
 
 import com.fiap.biblioteca.livro.dto.CreateLivroRequest;
+import com.fiap.biblioteca.livro.dto.LivroFiltroRequest;
 import com.fiap.biblioteca.livro.dto.LivroResponse;
 import com.fiap.biblioteca.livro.dto.UpdateLivroRequest;
 import com.fiap.biblioteca.livro.service.LivroService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -31,8 +35,15 @@ public class LivroController {
     }
 
     @GetMapping
-    public ResponseEntity<List<LivroResponse>> listarLivros() {
-        return ResponseEntity.ok(livroService.listarTodos());
+    public ResponseEntity<Page<LivroResponse>> listarLivros(
+            @RequestParam(required = false) String titulo,
+            @RequestParam(required = false) String autor,
+            @RequestParam(required = false) String isbn,
+            @RequestParam(required = false) Boolean disponivel,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable
+    ) {
+        LivroFiltroRequest filtro = new LivroFiltroRequest(titulo, autor, isbn, disponivel);
+        return ResponseEntity.ok(livroService.listarTodos(filtro, pageable));
     }
 
     @GetMapping("/{id}")

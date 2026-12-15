@@ -7,6 +7,10 @@ import com.fiap.biblioteca.usuario.entity.Usuario;
 import com.fiap.biblioteca.usuario.exception.EmailDuplicadoException;
 import com.fiap.biblioteca.usuario.exception.UsuarioNaoEncontradoException;
 import com.fiap.biblioteca.usuario.repository.UsuarioRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,12 +82,13 @@ class UsuarioServiceTest {
         usuario.setId(id);
         usuario.setNome("Rafa");
         usuario.setEmail("rafa@email.com");
-        when(usuarioRepository.findAll()).thenReturn(List.of(usuario));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(usuarioRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(usuario), pageable, 1));
 
-        List<UsuarioResponse> responses = usuarioService.listarTodos();
+        Page<UsuarioResponse> responses = usuarioService.listarTodos(pageable);
 
-        assertEquals(1, responses.size());
-        assertEquals("Rafa", responses.getFirst().nome());
+        assertEquals(1, responses.getTotalElements());
+        assertEquals("Rafa", responses.getContent().getFirst().nome());
     }
 
     @Test
