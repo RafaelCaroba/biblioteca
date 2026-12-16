@@ -25,6 +25,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -39,6 +41,12 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 @Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ApiError> handleRecursoNaoEncontrado(Exception ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, "RECURSO_NAO_ENCONTRADO",
+                "O recurso solicitado não foi encontrado.", null);
+    }
 
     @ExceptionHandler(LivroNaoEncontradoException.class)
     public ResponseEntity<ApiError> handleLivroNaoEncontrado(LivroNaoEncontradoException ex) {

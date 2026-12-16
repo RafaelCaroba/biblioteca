@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
 import java.util.UUID;
 
@@ -44,6 +45,13 @@ class ApiExceptionHandlerTest {
         mockMvc.perform(get("/tests/not-found"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("LIVRO_NAO_ENCONTRADO"));
+    }
+
+    @Test
+    void deveRetornar404QuandoNaoHaHandler() throws Exception {
+        mockMvc.perform(get("/tests/no-handler"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RECURSO_NAO_ENCONTRADO"));
     }
 
     @Test
@@ -111,6 +119,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/not-found")
         public String notFound() {
             throw new LivroNaoEncontradoException(UUID.fromString("11111111-1111-1111-1111-111111111111"));
+        }
+
+        @GetMapping("/no-handler")
+        public String noHandler() throws NoHandlerFoundException {
+            throw new NoHandlerFoundException("GET", "/rota-inexistente", new org.springframework.http.HttpHeaders());
         }
 
         @GetMapping("/isbn-dup")
