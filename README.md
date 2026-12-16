@@ -31,5 +31,6 @@ Com a aplicação em execução, acesse a interface interativa em
 `http://localhost:8080/v3/api-docs`.
 
 O Swagger UI permite enviar requisições que alteram dados reais do banco configurado.
-Use uma base de testes para experimentar os fluxos. A documentação detalhada das regras
-de negócio e das respostas de erro ainda está em construção.
+Use uma base de testes para experimentar os fluxos. As operações incluem regras de negócio,
+filtros, paginação, exemplos de entrada e respostas de erro. Os IDs nos exemplos são
+ilustrativos e devem ser substituídos por IDs existentes.

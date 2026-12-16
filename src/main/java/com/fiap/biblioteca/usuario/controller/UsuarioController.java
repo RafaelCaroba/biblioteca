@@ -7,9 +7,11 @@ import com.fiap.biblioteca.reserva.dto.ReservaFiltroRequest;
 import com.fiap.biblioteca.reserva.dto.ReservaResponse;
 import com.fiap.biblioteca.reserva.service.ReservaService;
 import com.fiap.biblioteca.usuario.service.UsuarioService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -41,39 +43,59 @@ public class UsuarioController {
     }
 
     @PostMapping
+    @Operation(summary = "Cadastrar usuário", description = "Nome e email são obrigatórios; o email deve ser válido e único. Conflito: EMAIL_DUPLICADO.")
     @ApiResponse(responseCode = "201", description = "Usuário criado")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/RequisicaoInvalida")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflito")
     public ResponseEntity<UsuarioResponse> criarUsuario(@RequestBody @Valid CreateUsuarioRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.criar(request));
     }
 
     @GetMapping
+    @Operation(summary = "Listar usuários", description = "Ordenação padrão por ID crescente.")
     public ResponseEntity<Page<UsuarioResponse>> listarUsuarios(
-            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable
+            @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable
     ) {
         return ResponseEntity.ok(usuarioService.listarTodos(pageable));
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Buscar usuário por ID", description = "Erro 404: USUARIO_NAO_ENCONTRADO.")
+    @ApiResponse(responseCode = "200", description = "Usuário encontrado")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/RequisicaoInvalida")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NaoEncontrado")
     public ResponseEntity<UsuarioResponse> buscarUsuario(@PathVariable UUID id) {
         return ResponseEntity.ok(usuarioService.buscarPorId(id));
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Atualizar usuário", description = "Informe nome e email válidos. Erros: USUARIO_NAO_ENCONTRADO, EMAIL_DUPLICADO.")
+    @ApiResponse(responseCode = "200", description = "Usuário atualizado")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/RequisicaoInvalida")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NaoEncontrado")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflito")
     public ResponseEntity<UsuarioResponse> atualizarUsuario(@PathVariable UUID id, @RequestBody @Valid UpdateUsuarioRequest request) {
         return ResponseEntity.ok(usuarioService.atualizar(id, request));
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Excluir usuário", description = "Erro 404: USUARIO_NAO_ENCONTRADO. Vínculos existentes podem impedir a exclusão por integridade.")
     @ApiResponse(responseCode = "204", description = "Usuário excluído")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/RequisicaoInvalida")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NaoEncontrado")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflito")
     public ResponseEntity<Void> deletarUsuario(@PathVariable UUID id) {
         usuarioService.deletar(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     @GetMapping("/{id}/reservas")
+    @Operation(summary = "Listar reservas de um usuário", description = "Filtra pelo ID informado e retorna página vazia se não houver reservas. Ordenação padrão FIFO.")
+    @ApiResponse(responseCode = "200", description = "Página de reservas")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/RequisicaoInvalida")
     public ResponseEntity<Page<ReservaResponse>> buscarReservasDoUsuario(
             @PathVariable UUID id,
-            @PageableDefault(size = 20, sort = {"dataReserva", "createdAt", "id"}) Pageable pageable
+            @ParameterObject @PageableDefault(size = 20, sort = {"dataReserva", "createdAt", "id"}) Pageable pageable
     ) {
         return ResponseEntity.ok(reservaService.buscarReservas(
                 new ReservaFiltroRequest(id, null, null), pageable));
