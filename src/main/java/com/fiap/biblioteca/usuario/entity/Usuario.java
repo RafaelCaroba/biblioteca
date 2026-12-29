@@ -28,6 +28,8 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    private String senha;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
